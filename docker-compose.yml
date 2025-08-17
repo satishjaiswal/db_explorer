@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  # FastAPI Backend Service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: db_explorer_backend
+    # Remove all environment variables to use hardcoded config
+    ports:
+      - "8000:8000"
+    networks:
+      - db_explorer_network
+    volumes:
+      - ./backend:/app
+    command: python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # React Frontend Service (Development)
+  frontend-dev:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: db_explorer_frontend_dev
+    environment:
+      REACT_APP_API_BASE_URL: http://localhost:8000
+      REACT_APP_API_VERSION: v1
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - db_explorer_network
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    profiles:
+      - dev
+
+  # React Frontend Service (Production)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: db_explorer_frontend
+    environment:
+      REACT_APP_API_BASE_URL: http://localhost:8000
+      REACT_APP_API_VERSION: v1
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - db_explorer_network
+    profiles:
+      - prod
+
+volumes:
+  postgres_data:
+
+networks:
+  db_explorer_network:
+    driver: bridge
